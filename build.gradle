@@ -5,9 +5,9 @@ buildscript {
         maven { url "https://plugins.gradle.org/m2/" }
     }
     dependencies {
-        classpath "com.github.jengelman.gradle.plugins:shadow:6.0.0"
+        classpath "com.github.johnrengelman:shadow:8.1.1"
         classpath "com.bertramlabs.plugins:asset-pipeline-gradle:$assetPipelineVersion"
-		classpath "com.morpheusdata:morpheus-plugin-gradle:1.1.1"
+		classpath "com.morpheusdata:morpheus-plugin-gradle:$morpheusGradleVersion"
 	}
 }
 
@@ -21,8 +21,8 @@ apply plugin: 'asset-pipeline'
 apply plugin: 'com.morpheusdata.morpheus-plugin-gradle'
 
 group = 'com.morpheusdata.vault'
-sourceCompatibility = '1.11'
-targetCompatibility = '1.11'
+sourceCompatibility = '25'
+targetCompatibility = '25'
 ext.isReleaseVersion = !version.endsWith("SNAPSHOT")
 
 repositories {
@@ -35,11 +35,16 @@ repositories {
 
 configurations {
 	provided
+	configureEach {
+		resolutionStrategy.capabilitiesResolution.all {
+			selectHighestVersion()
+		}
+	}
 }
 
 dependencies {
 	provided "com.morpheusdata:morpheus-plugin-api:$morpheusPluginApiVersion"
-	provided "org.codehaus.groovy:groovy-all:$groovyVersion"
+	provided "org.apache.groovy:groovy-all:$groovyVersion"
   	provided('com.morpheusdata:cypher-core:0.10.0')
 	implementation 'commons-beanutils:commons-beanutils:1.9.3'
 	implementation "org.slf4j:slf4j-api:$slf4jVersion"
@@ -52,7 +57,7 @@ dependencies {
 	testImplementation 'org.apache.httpcomponents:httpcore:4.4.5'
 	testImplementation "org.slf4j:slf4j-parent:$slf4jVersion"
 
-	testImplementation "org.codehaus.groovy:groovy-all:$groovyVersion"
+	testImplementation "org.apache.groovy:groovy-all:$groovyVersion"
 	testImplementation 'net.bytebuddy:byte-buddy:1.9.3'
 	testImplementation 'org.objenesis:objenesis:2.6'
 	testImplementation "org.spockframework:spock-core:$spockVersion"
