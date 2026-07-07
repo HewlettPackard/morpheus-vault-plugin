@@ -1,38 +1,78 @@
-## Official Morpheus HashiCorp Vault Plugin
+# Morpheus HashiCorp Vault Plugin
 
-This is the official Morpheus plugin for interacting with HashiCorp Vault. This plugin enables the ability to read & store secure Cypher entries & credentials for various clouds, tasks, and integrations remotely in a secure HashiCorp vault store external to Morpheus and Cypher. It is also intended to supersede the native Morpheus vault Cypher integration that currently exists within Morpheus Cypher Core, and currently provides support for both KV1 and KV2 HashiCorp Vault secret engines whereas the native Morpheus integration only supports KV2. Additional Vault Secret Engine support can be added to this Plugin by the community in the future. Credentials and cypher entries can be shared across multiple Morpheus appliances using the same vault store.
+This plugin provides secret and credential store integration between [HashiCorp Vault](https://www.hashicorp.com/products/vault) and [Morpheus](https://morpheusdata.com). It enables Vault-backed Morpheus credentials, Vault-backed Cypher secrets, and selectable KV v1 or KV v2 secret engines from within the Morpheus platform.
 
-### Building
+## Requirements
 
-This is a Morpheus plugin that leverages the `morpheus-plugin-core` which can be referenced by visiting [https://developer.morpheusdata.com](https://developer.morpheusdata.com). It is a groovy plugin designed to be uploaded into a Morpheus environment via the `Administration -> Integrations -> Plugins` section. To build this product from scratch simply run the shadowJar gradle task on java 11:
+| Component | Minimum Version |
+|-----------|----------------|
+| Morpheus | 9.0.0 |
+
+## Installation
+
+1. Download the latest `.jar` from the [Releases](https://github.com/HewlettPackard/morpheus-vault-plugin/releases) page, or [build it yourself](#building).
+2. In Morpheus, navigate to **Administration → Integrations → Plugins**.
+3. Click **Browse** and upload the `.jar` file.
+4. The **Hashicorp Vault Credentials** credential store integration and **vault** Cypher mount will appear after the plugin loads.
+
+## Configuration
+
+Configure the plugin settings in Morpheus (**Administration → Integrations → Plugins**) with the default Vault connection values:
+
+| Field | Description |
+|-------|-------------|
+| **HashiCorp Vault Url** | Full URL of the HashiCorp Vault server, e.g. `http://example.vault.server:8200`. |
+| **HashiCorp Vault Token** | Vault token used for API authentication. |
+| **Supported Engines** | Read-only list of supported secret engines exposed by the plugin. |
+
+When adding a HashiCorp Vault credential store integration in Morpheus, the integration can override the plugin defaults:
+
+| Field | Description |
+|-------|-------------|
+| **API Url** | Vault API endpoint URL. Overrides the plugin value when set. |
+| **Token** | Vault token used for API authentication. Overrides the plugin value when set. |
+| **HashiCorp Vault Secret Engine** | Secret engine type used for this integration. The plugin provides KV Version 1 and KV Version 2 options. |
+| **Engine Mount** | Vault secret engine mount path. Defaults to `secret` for KV v1 and KV v2 when left blank. |
+| **Secret Path** | Path prefix for Morpheus-managed credentials. Defaults to `morpheus-credentials/`. |
+
+## Features
+
+### Credential Store
+
+The plugin registers a `CredentialProvider` named **Hashicorp Vault Credentials**. Supported operations include:
+
+- Validate Vault connectivity and token authentication with `auth/token/lookup-self`.
+- Create Morpheus credential data as Vault secrets.
+- Load credential data from Vault on demand.
+- Update credential data in Vault.
+- Delete credential secrets from Vault.
+- Use integration-level connection settings or inherit defaults from the plugin settings.
+
+### Cypher Secrets
+
+The plugin registers a `CypherModuleProvider` with the **vault** mount point. Supported operations include:
+
+- Read secrets from Vault through Morpheus Cypher paths mounted under `vault`.
+- Write JSON Cypher secret values to Vault.
+- Delete Vault secrets through Cypher delete operations.
+- Avoid persisting Vault-backed values in the Morpheus datastore on read.
+- Resolve Vault URL and token from plugin settings, with Cypher config paths as a fallback.
+
+### Secret Engine Selection
+
+The plugin registers an `OptionSourceProvider` for Vault engine options. Supported engines include:
+
+- **KV Version 1** — standard key/value engine paths.
+- **KV Version 2** — `data/` API paths with Vault KV v2 payload wrapping.
+
+## Building
 
 ```bash
 ./gradlew shadowJar
 ```
 
-A jar will be produced in the `build/lib` folder that can be uploaded into a Morpheus environment.
+The plugin JAR will be written to `build/libs/`.
 
+## License
 
-### Configuring
-
-#### Cypher
-
-Please refer to https://docs.morpheusdata.com/en/latest/tools/cypher.html#vault in version 5.5.1 for details on the plugin and how it works with the native vault integration.
-
-#### Credentials
-
-Once the plugin is loaded in the environment. Vault Becomes available in `Infrastructure -> Trust -> Services`.
-
-When adding the integration simply enter the URL of the Vault Server (no path is needed just the root url) and the token with sufficient enough privileges to talk to the secret Engine API. 
-If a URL or Token is not provided in the credentials integration then they will be taken from the Plugin settings if available. 
-After configuring the URL and Token choose a Secret Engine technology to use and optionally configure the Secret Engine Mountpoint and Secret Path Suffix.
-If Secret Engine Mountpoint and Secret Path Suffix are left blank, then credential secrets using the integration will be saved into the default engine mountpoint and "morpheus-credentials" path.
-For KV Version 1 and KV Version 2 engines the default engine mountpoint will be "secret".  
-
-#### Further info
-Further updates will be discussed on the community post here: https://discuss.morpheusdata.com/t/hashicorp-vault-cypher-plugin/416 and documentation included within the official Morpheus documentation.
-
-### Contributing
-Please feel free to extend/add-to this plugin via pull requests.
-
-
+Copyright 2024 Morpheus Data, LLC. Licensed under the [Apache License, Version 2.0](LICENSE).
