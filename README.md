@@ -1,78 +1,136 @@
 # Morpheus HashiCorp Vault Plugin
 
-This plugin provides secret and credential store integration between [HashiCorp Vault](https://www.hashicorp.com/products/vault) and [Morpheus](https://morpheusdata.com). It enables Vault-backed Morpheus credentials, Vault-backed Cypher secrets, and selectable KV v1 or KV v2 secret engines from within the Morpheus platform.
+The Morpheus HashiCorp Vault Plugin integrates Morpheus with HashiCorp Vault to enable secure secret retrieval and storage. It provides a credential provider for using Vault-managed secrets in Morpheus automation, and a Cypher module that maps Morpheus Cypher paths to Vault secret paths (supporting both KV v1 and KV v2 engines).
 
-## Requirements
+## Table of Contents
 
-| Component | Minimum Version |
-|-----------|----------------|
-| Morpheus | 9.0.0 |
+- [Features](#features)
+- [Requirements](#requirements)
+- [Repository structure](#repository-structure)
+- [Building the plugin](#building-the-plugin)
+- [License](#license)
+- [Installing](#installing)
+- [Detailed Usage Steps](#detailed-usage-steps)
+- [API Endpoints](#api-endpoints)
 
-## Installation
-
-1. Download the latest `.jar` from the [Releases](https://github.com/HewlettPackard/morpheus-vault-plugin/releases) page, or [build it yourself](#building).
-2. In Morpheus, navigate to **Administration → Integrations → Plugins**.
-3. Click **Browse** and upload the `.jar` file.
-4. The **Hashicorp Vault Credentials** credential store integration and **vault** Cypher mount will appear after the plugin loads.
-
-## Configuration
-
-Configure the plugin settings in Morpheus (**Administration → Integrations → Plugins**) with the default Vault connection values:
-
-| Field | Description |
-|-------|-------------|
-| **HashiCorp Vault Url** | Full URL of the HashiCorp Vault server, e.g. `http://example.vault.server:8200`. |
-| **HashiCorp Vault Token** | Vault token used for API authentication. |
-| **Supported Engines** | Read-only list of supported secret engines exposed by the plugin. |
-
-When adding a HashiCorp Vault credential store integration in Morpheus, the integration can override the plugin defaults:
-
-| Field | Description |
-|-------|-------------|
-| **API Url** | Vault API endpoint URL. Overrides the plugin value when set. |
-| **Token** | Vault token used for API authentication. Overrides the plugin value when set. |
-| **HashiCorp Vault Secret Engine** | Secret engine type used for this integration. The plugin provides KV Version 1 and KV Version 2 options. |
-| **Engine Mount** | Vault secret engine mount path. Defaults to `secret` for KV v1 and KV v2 when left blank. |
-| **Secret Path** | Path prefix for Morpheus-managed credentials. Defaults to `morpheus-credentials/`. |
+---
 
 ## Features
 
-### Credential Store
+### Vault Credential Provider
 
-The plugin registers a `CredentialProvider` named **Hashicorp Vault Credentials**. Supported operations include:
+Use HashiCorp Vault as a credential store for Morpheus integrations and automation. Credentials are retrieved from Vault at runtime rather than stored in Morpheus.
 
-- Validate Vault connectivity and token authentication with `auth/token/lookup-self`.
-- Create Morpheus credential data as Vault secrets.
-- Load credential data from Vault on demand.
-- Update credential data in Vault.
-- Delete credential secrets from Vault.
-- Use integration-level connection settings or inherit defaults from the plugin settings.
+### Vault Cypher Module
 
-### Cypher Secrets
+Map Morpheus Cypher key paths to Vault secret paths. Supports read, write, and delete operations on secrets in both KV v1 and KV v2 secret engines, accessible via the `vault/` Cypher prefix in Morpheus.
 
-The plugin registers a `CypherModuleProvider` with the **vault** mount point. Supported operations include:
+---
 
-- Read secrets from Vault through Morpheus Cypher paths mounted under `vault`.
-- Write JSON Cypher secret values to Vault.
-- Delete Vault secrets through Cypher delete operations.
-- Avoid persisting Vault-backed values in the Morpheus datastore on read.
-- Resolve Vault URL and token from plugin settings, with Cypher config paths as a fallback.
+## Requirements
 
-### Secret Engine Selection
+| Requirement | Version |
+|-------------|---------|
+| Morpheus | 9.0.0 or later |
+| Java | 25 or later |
+| Gradle | Use the included Gradle wrapper (`./gradlew`) |
 
-The plugin registers an `OptionSourceProvider` for Vault engine options. Supported engines include:
+Additional prerequisites:
 
-- **KV Version 1** — standard key/value engine paths.
-- **KV Version 2** — `data/` API paths with Vault KV v2 payload wrapping.
+- A running HashiCorp Vault server accessible over HTTPS from the Morpheus appliance
+- A Vault token with read (and optionally write/delete) access to the target KV secret paths
+- Network access from the Morpheus appliance to the Vault server on the configured port (default: 8200)
 
-## Building
+---
 
-```bash
-./gradlew shadowJar
+## Repository structure
+
+```
+src/main/groovy/com/morpheusdata/vault/
+├── HashiCorpVaultPlugin.groovy             - Plugin entry point; registers providers and plugin-level settings
+├── HashiCorpVaultCredentialProvider.groovy - CredentialProvider implementation; retrieves credentials from Vault at runtime
+├── HashiCorpVaultCypherProvider.groovy     - CypherModuleProvider implementation; wires the Vault Cypher module
+├── HashiCorpVaultCypherModule.groovy       - AbstractCypherModule implementation; read/write/delete secrets via Vault API
+├── HashiCorpVaultOptionSourceProvider.groovy - UI option source data
+└── util/
+    ├── VaultEngineInterface.groovy          - Interface for KV engine operations
+    ├── AbstractVaultEngine.groovy           - Base class; token validation and shared API calls
+    ├── Kv1VaultEngine.groovy                - KV v1 engine implementation
+    ├── Kv2VaultEngine.groovy                - KV v2 engine implementation
+    └── HashiCorpVaultPluginUtil.groovy      - Shared utility helpers
+build.gradle, gradle.properties             - Build configuration and plugin metadata
 ```
 
-The plugin JAR will be written to `build/libs/`.
+---
+
+## Building the plugin
+
+Run the following command to compile and package the plugin jar:
+
+```bash
+./gradlew clean build
+```
+
+The packaged jar will be written to `build/libs/`.
+
+To execute tests, use the following command:
+
+```bash
+./gradlew test
+```
+
+---
 
 ## License
 
-Copyright 2024 Morpheus Data, LLC. Licensed under the [Apache License, Version 2.0](LICENSE).
+This project is licensed under the Apache License 2.0.
+
+See the [LICENSE](LICENSE) file for details.
+
+---
+
+## Installing
+
+1. Build the plugin (see [Building the plugin](#building-the-plugin)) or download a released jar.
+2. In Morpheus, navigate to **Administration > Integrations > Plugins**.
+3. Click **Add** and upload the `morpheus-vault-plugin-<version>.jar` from `build/libs/`.
+4. Open the HashiCorp Vault plugin settings and configure the Vault URL, token, and KV engine version.
+
+---
+
+## Detailed Usage Steps
+
+### Configuring the Plugin
+
+1. After installing, go to **Administration > Integrations > Plugins**.
+2. Open the HashiCorp Vault plugin settings.
+3. Provide the Vault server URL and a Vault token with appropriate permissions.
+4. Select the KV engine version (v1 or v2) matching your Vault configuration.
+5. Save.
+
+### Reading Secrets via Cypher
+
+1. Go to **Services > Cypher > Add**.
+2. Use the `vault/` mount prefix followed by the Vault secret path.
+3. Morpheus retrieves the secret value from Vault at read time and makes it available in automation.
+
+### Using Vault as a Credential Provider
+
+1. When adding an integration that supports credentials, select **HashiCorp Vault** as the credential type.
+2. Provide the Vault secret path containing the credential. Morpheus fetches the credential from Vault at runtime.
+
+---
+
+## API Endpoints
+
+This plugin communicates with the **HashiCorp Vault HTTP API** at the configured Vault URL. All calls use HTTPS and are authenticated with a Vault token via the `X-Vault-Token` header.
+
+| Endpoint | Method | Purpose |
+|----------|--------|---------|
+| `{vaultUrl}/v1/auth/token/lookup-self` | GET | Validate the configured Vault token |
+| `{vaultUrl}/v1/{path}` | GET | Read a secret (KV v1) |
+| `{vaultUrl}/v1/{path}` | POST | Write a secret (KV v1) |
+| `{vaultUrl}/v1/{path}` | DELETE | Delete a secret (KV v1) |
+| `{vaultUrl}/v1/{mount}/data/{path}` | GET | Read a secret (KV v2) |
+| `{vaultUrl}/v1/{mount}/data/{path}` | POST | Write a secret (KV v2) |
+| `{vaultUrl}/v1/{mount}/metadata/{path}` | DELETE | Delete a secret and all versions (KV v2) |
